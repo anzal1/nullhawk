@@ -9,6 +9,8 @@ A model-agnostic, multi-agent security hunting harness. You run it with your own
 
 Nullhawk is a portable skill pack plus a small orchestration engine. It hosts nothing, it signs you up for nothing, and it locks you to no single model. You bring the agent and the models. Nullhawk brings the method: recon, reproduce, adversarial verify, proof, report, and harden, with every finding validated in an isolated sandbox before it is ever written up.
 
+Short on time? [QUICKSTART.md](QUICKSTART.md) gets you from clone to a first lane in about a minute.
+
 ![Nullhawk architecture](docs/nullhawk-architecture.svg)
 
 ## Why it exists
@@ -48,25 +50,22 @@ Underneath, memory and a tracker move every finding from lead to paid, and an ev
 ## Quickstart
 
 ```bash
-# 1. Clone
-git clone https://github.com/anzal1/nullhawk.git
-cd nullhawk
+git clone https://github.com/anzal1/nullhawk.git && cd nullhawk && ./install.sh
 
-# 2. Point an adapter at your agent and add your own model keys
-#    One thin adapter per host: claude-code, openai-codex, opencode, mcp-generic
-cp registry/models.example.yml registry/models.yml   # fill in your models and keys
+# Add your own model keys, and declare your scope (a bounty program's assets, an engagement,
+# your own box, or a CTF). install.sh created both files from the examples.
+$EDITOR registry/models.yml scope.yml
 
-# 3. Declare your scope: a bounty program's assets, an engagement, your own box, or a CTF
-cp templates/scope.example.yml scope.yml             # edit targets, mode, allowed actions
+# Check the harness is wired up
+bin/nullhawk doctor
 
-# 4. Check the harness is wired up
-scripts/doctor.sh
-
-# 5. Run a lane
-scripts/dispatch.sh run recon --scope scope.yml
+# Run a lane
+bin/nullhawk hunt recon "Map the public surface of app.example.com" --target app.example.com
 ```
 
-Your agent reads `SKILL.md`, follows the procedures in `skills/`, and the orchestrator fans the work across the models in your registry.
+No keys or VM yet? `bin/nullhawk doctor --offline --no-sandbox` tests the plumbing with a built-in mock model. `bin/nullhawk help` lists everything. The scripts under `scripts/` still work directly if you prefer them, and the Makefile has `init`, `doctor`, and `hunt` shortcuts.
+
+Your agent reads `SKILL.md`, follows the procedures in `skills/`, and the orchestrator fans the work across the models in your registry. One adapter per host (`claude-code`, `openai-codex`, `opencode`, `mcp-generic`): see QUICKSTART.md for the lines per agent.
 
 ## Bring your own agent
 
@@ -125,6 +124,7 @@ nullhawk/
   SCOPE-AND-AUTHORIZATION.md    The scope mechanic, written like firewall rules.
   skills/                      The portable method, one procedure per file.
   adapters/                    Thin per-agent glue, four ops, no method logic.
+  bin/nullhawk                 One friendly entrypoint over the scripts. install.sh sets up a fresh clone.
   scripts/                     Portable orchestration: dispatch, runner, scope, mask, doctor, track, evolve.
   harness/                     The editable components the evolve loop tunes.
   sandbox/                     The disposable Linux VM where work runs.

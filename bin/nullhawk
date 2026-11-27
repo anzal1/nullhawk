@@ -1,0 +1,121 @@
+#!/bin/sh
+# nullhawk: one friendly entrypoint over the scripts in scripts/. POSIX sh.
+# It resolves the repo root from its own location, so it works from any directory.
+# It adds no logic of its own: every subcommand passes its arguments straight through.
+
+set -u
+
+VERSION="0.1.0-dev"
+
+# Resolve the real path of this file (follows symlinks) so ROOT is right when linked onto PATH.
+self=$0
+while [ -h "$self" ]; do
+  dir=$(cd "$(dirname "$self")" && pwd)
+  link=$(readlink "$self")
+  case "$link" in /*) self=$link ;; *) self="$dir/$link" ;; esac
+done
+ROOT=$(cd "$(dirname "$self")/.." && pwd)
+SCRIPTS="$ROOT/scripts"
+
+NULLHAWK_ROOT=${NULLHAWK_ROOT:-$ROOT}
+export NULLHAWK_ROOT
+NULLHAWK_TRACKERS=${NULLHAWK_TRACKERS:-$ROOT/trackers}
+export NULLHAWK_TRACKERS
+# Scope file: honor an explicit NULLHAWK_SCOPE, else prefer ./scope.yml, else the repo's.
+if [ -z "${NULLHAWK_SCOPE:-}" ]; then
+  if [ -f "./scope.yml" ]; then NULLHAWK_SCOPE="$(pwd)/scope.yml"
+  elif [ -f "$ROOT/scope.yml" ]; then NULLHAWK_SCOPE="$ROOT/scope.yml"
+  fi
+  [ -n "${NULLHAWK_SCOPE:-}" ] && export NULLHAWK_SCOPE
+fi
+
+help() {
+  cat <<'HELP'
+nullhawk: run the Nullhawk security hunting harness with your own agent and models.
+
+First time:
+  nullhawk init                          create registry/models.yml and scope.yml
+  nullhawk doctor                        check python, scope, models, sandbox, a live ping
+  nullhawk doctor --offline --no-sandbox plumbing-only check, no keys or VM needed
+
+Run work (LANE is recon, reproduce, verify, report, harden, ...; TASK is a file, "-", or text):
+  nullhawk hunt LANE TASK [--model M] [--target T] [--action A] [--timeout S] [--id ID]
+                                         run one worker now (alias: run)
+  nullhawk verify TASK [opts]            same as: hunt verify TASK
+  nullhawk report TASK [opts]            same as: hunt report TASK
+  nullhawk spawn LANE TASK [opts]        run one worker in the background
+  nullhawk fan LANE TASK... [--jobs N]   run many tasks, bounded concurrency
+  nullhawk list [LANE] [-n N]            receipts, newest last
+  nullhawk tail ID [out|err] [-n N]      last lines of a masked output
+  nullhawk clean [--older-than DAYS]     remove old run output
+
+Scope, findings, tuning:
+  nullhawk scope check|show|is|egress    the scope gate (scripts/scope.py)
+  nullhawk track add|advance|list|show|check|session   finding tracker (scripts/track.py)
+  nullhawk evolve propose|probe|compose|status          optional self-improvement loop
+
+Other:
+  nullhawk help [dispatch|doctor|scope|track|evolve]    full usage of an underlying script
+  nullhawk version
+
+Example:
+  nullhawk hunt recon "Map the public surface of app.example.com" --target app.example.com
+Docs: QUICKSTART.md, README.md, SCOPE-AND-AUTHORIZATION.md
+HELP
+}
+
+# Print an underlying script's own usage header.
+script_help() {
+  case "$1" in
+    dispatch) exec sh "$SCRIPTS/dispatch.sh" help ;;
+    doctor) exec sh "$SCRIPTS/doctor.sh" --help ;;
+    scope) exec python3 -I "$SCRIPTS/scope.py" --help ;;
+    track) exec python3 -I "$SCRIPTS/track.py" --help ;;
+    evolve) exec sh "$SCRIPTS/evolve.sh" help ;;
+    *) echo "nullhawk: no help for '$1'. Try: dispatch, doctor, scope, track, evolve" >&2; exit 2 ;;
+  esac
+}
+
+init() {
+  made=0
+  for pair in "registry/models.example.yml registry/models.yml" "templates/scope.example.yml scope.yml"; do
+    set -- $pair
+    if [ -f "$ROOT/$2" ]; then
+      echo "keep    $2 (already exists, not touched)"
+    else
+      cp "$ROOT/$1" "$ROOT/$2" && echo "create  $2 (from $1)" && made=$((made + 1))
+    fi
+  done
+  chmod +x "$ROOT"/scripts/*.sh "$ROOT"/scripts/*.py "$ROOT"/bin/nullhawk "$ROOT"/install.sh 2>/dev/null
+  echo "chmod   scripts and bin/nullhawk"
+  cat <<NEXT
+
+Next:
+  1. Edit registry/models.yml: set your model ids and the env var that holds each key.
+     Export the keys in your shell. Never paste them into a file in this repo.
+  2. Edit scope.yml: your targets, mode, and allowed actions. Only list what you are
+     authorized to test.
+  3. Run: bin/nullhawk doctor
+     No keys yet? Try: bin/nullhawk doctor --offline --no-sandbox
+  4. Run a lane: bin/nullhawk hunt recon "Map app.example.com" --target app.example.com
+NEXT
+}
+
+cmd=${1:-help}
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+  init) init ;;
+  doctor) exec sh "$SCRIPTS/doctor.sh" "$@" ;;
+  scope) exec python3 -I "$SCRIPTS/scope.py" "$@" ;;
+  track) exec python3 -I "$SCRIPTS/track.py" "$@" ;;
+  hunt|run) exec sh "$SCRIPTS/dispatch.sh" run "$@" ;;
+  verify) exec sh "$SCRIPTS/dispatch.sh" run verify "$@" ;;
+  report) exec sh "$SCRIPTS/dispatch.sh" run report "$@" ;;
+  spawn|fan|tail|list|clean) exec sh "$SCRIPTS/dispatch.sh" "$cmd" "$@" ;;
+  evolve) exec sh "$SCRIPTS/evolve.sh" "$@" ;;
+  version|-v|--version) echo "nullhawk $VERSION" ;;
+  help|-h|--help)
+    if [ $# -gt 0 ]; then script_help "$1"; else help; fi ;;
+  *) echo "nullhawk: unknown command '$cmd'" >&2; echo >&2; help >&2; exit 2 ;;
+esac
