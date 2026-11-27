@@ -1,0 +1,33 @@
+# Secrets and local config
+.env
+.env.*
+*.local
+*.local.*
+secrets/
+auth.json
+*.key
+*.pem
+
+# Real scope and findings (ship only the .example files and empty templates)
+scope.yml
+scope.yaml
+registry/models.yml
+registry/models.yaml
+trackers/*.local.md
+
+# Sandbox build artifacts and VM images
+sandbox/image/*.qcow2
+sandbox/image/*.img
+sandbox/image/*.iso
+sandbox/.state/
+
+# Lane run outputs
+lanes/**/runs/
+lanes/**/out/
+**/receipts/
+
+# Language and OS cruft
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
