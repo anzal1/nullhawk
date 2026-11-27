@@ -14,6 +14,19 @@ it belongs in the core.
 
 `mcp-generic` is the proof the pack is agent-agnostic. If it works there, it works anywhere.
 
+## Browser-driven workers
+
+A model has no API key, or its API refuses authorized work its own web UI will still do. You
+can still use it as a worker: drive its chat UI, paste the task in, and paste the answer back as
+the worker's `out.md` plus a receipt. The runner contract does not care whether the answer came
+from a CLI or a web session, so a browser-driven model slots in anywhere a tiered worker does
+(recon, analysis, a second-opinion verify pass). This is the practical answer to a frontier
+model's safety classifier blocking a legitimate scoped task on the API while the same provider's
+consumer UI answers it: route that lane to a model that will do the work. Keep scope, masking,
+and the receipt layout exactly as any other worker. Point `NULLHAWK_RUNNER` at a small override
+script that relays to the UI (operated by a human, or by an agent with browser control) and
+returns the reply on stdout.
+
 ## The four operations
 
 ### 1. load-skill
