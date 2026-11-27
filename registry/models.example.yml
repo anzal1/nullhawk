@@ -1,0 +1,75 @@
+# Nullhawk model registry. Copy to registry/models.yml (gitignored) and edit.
+#
+# EVERYTHING BELOW IS EXAMPLE DATA. The model ids are placeholders and the commands are
+# sketches of how a CLI is usually called. Check your CLI's current flags and use your own
+# model ids. No keys live in this file: auth_env only NAMES the environment variables your
+# CLI reads, and scripts/doctor.sh checks they are set without printing them.
+#
+# Layout (scripts/runner.sh reads exactly this shape):
+#   models:                 top-level key
+#     <name>:               indent 2, the registry name you pass to --model
+#       id:                 indent 4, the id handed to the CLI as {model}
+#       tier: [..]          roles this model can fill (see below)
+#       auth_env: [..]      env vars that must be set; [] for a local model
+#       max_concurrency: N  how many workers of this model may run at once
+#       invoke:             indent 4
+#         <adapter>: "cmd"  indent 6, command template for that adapter
+# Keep it to full-line comments only. Values are plain or quoted strings.
+#
+# Tiers, and the roles they play:
+#   orchestrator   one per run: plans, splits work into lanes, reads receipts
+#   long-horizon   deep multi-step work, and the adversarial verify pass
+#   code           exploit-lab and code-heavy lanes
+#   cheap-bulk     mechanical high-volume work: greps, triage, summaries
+# `dispatch.sh --model code` picks the first model tagged `code`. `--model <name>` picks it
+# directly. The verify pass must run on a different model than the one that found the bug:
+# set NULLHAWK_FINDER_MODEL and dispatch.sh refuses a verify task on that model.
+#
+# Command template placeholders: {model} and {prompt_file}. The prompt is also on stdin.
+# Adapters: claude-code, openai-codex, opencode, mcp-generic. Select with NULLHAWK_ADAPTER.
+
+models:
+  example-frontier:
+    id: example-frontier-model-id
+    tier: [orchestrator, long-horizon]
+    auth_env: [EXAMPLE_PROVIDER_A_API_KEY]
+    max_concurrency: 1
+    invoke:
+      claude-code: "claude -p --model {model}"
+      openai-codex: "codex exec --model {model} -"
+      opencode: 'opencode run --model provider-a/{model} "$(cat {prompt_file})"'
+      mcp-generic: "your-llm-cli --model {model}"
+
+  example-coder:
+    id: example-coder-model-id
+    tier: [code, long-horizon]
+    auth_env: [EXAMPLE_PROVIDER_B_API_KEY]
+    max_concurrency: 2
+    invoke:
+      claude-code: "claude -p --model {model}"
+      openai-codex: "codex exec --model {model} -"
+      opencode: 'opencode run --model provider-b/{model} "$(cat {prompt_file})"'
+      mcp-generic: "your-llm-cli --model {model}"
+
+  example-small-fast:
+    id: example-small-model-id
+    tier: [cheap-bulk]
+    auth_env: [EXAMPLE_PROVIDER_B_API_KEY]
+    max_concurrency: 4
+    invoke:
+      claude-code: "claude -p --model {model}"
+      openai-codex: "codex exec --model {model} -"
+      opencode: 'opencode run --model provider-b/{model} "$(cat {prompt_file})"'
+      mcp-generic: "your-llm-cli --model {model}"
+
+  # An open-weight model served locally. No key, no egress needed for the model call.
+  example-local:
+    id: example-open-weight-model:latest
+    tier: [cheap-bulk, code]
+    auth_env: []
+    max_concurrency: 1
+    invoke:
+      claude-code: "ollama run {model}"
+      openai-codex: "ollama run {model}"
+      opencode: "ollama run {model}"
+      mcp-generic: "ollama run {model}"

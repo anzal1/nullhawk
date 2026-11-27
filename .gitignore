@@ -31,3 +31,6 @@ __pycache__/
 *.pyc
 node_modules/
 .DS_Store
+
+# Real egress policy holds in-scope hostnames; ship only the .example
+sandbox/egress-policy

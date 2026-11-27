@@ -1,0 +1,33 @@
+# Nullhawk sandbox egress policy. Copy to sandbox/egress-policy and edit.
+# `sh sandbox/provision.sh egress` turns it into a default-drop outbound firewall inside the VM.
+#
+# Format, one entry per line:   KIND  HOST-OR-NETWORK  PORTS
+#   KIND   scope | model | package   (a label for you, the firewall treats them the same)
+#   HOST   a hostname, an IPv4 address, or a CIDR. No wildcards: a firewall cannot match them.
+#   PORTS  comma list like 80,443, or "any"
+#
+# In-scope hosts are added automatically from your scope file (scripts/scope.py egress), so
+# you only list them here to add extras. Everything else below is a placeholder: use the
+# endpoints of the models and package sources YOUR run actually needs, and nothing more.
+# Hostnames are resolved inside the VM when the policy is applied.
+#
+# Rule of thumb by mode:
+#   bounty     scope hosts, your model endpoints, package sources. Nothing else.
+#   offensive  the same, plus your own callback host if the RoE allows out-of-band testing.
+#   defensive  the system under test, model endpoints, package sources.
+#
+# Wildcard scope entries such as *.example.com cannot be expressed here. Either list the
+# concrete hosts you found in recon, or front the VM with an allow-listing proxy.
+
+# In-scope targets (the scope file adds these for you, list extras only)
+scope    app.example.com            443
+scope    api.example.com            443
+
+# Model endpoints your adapter calls (placeholders, replace with your providers)
+model    api.model-provider-a.example    443
+model    api.model-provider-b.example    443
+
+# Package sources, only while building or updating the image toolchain.
+# Remove these once the VM is provisioned if the run needs no installs.
+package  archive.ubuntu.com         80,443
+package  security.ubuntu.com        80,443

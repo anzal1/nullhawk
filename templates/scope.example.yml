@@ -1,0 +1,61 @@
+# Nullhawk scope file. Copy to scope.yml in the repo root (scope.yml is gitignored).
+# scripts/scope.py reads it. Every lane checks it before touching a target.
+# Format: YAML subset (maps, lists of scalars, [inline, lists], quoted strings).
+# Quote any pattern that starts with * . No lists of maps.
+#
+# Validate:  python3 -I scripts/scope.py check
+# Try one:   python3 -I scripts/scope.py is app.example.com --action http_read
+#
+# All names below use reserved example domains and documentation IP ranges.
+
+version: 1
+
+# bounty    third-party targets inside a published program scope, read-only and bounded
+# offensive signed engagement, your own systems, or a CTF; exploitation allowed
+# defensive hardening and fix verification on systems you own
+mode: bounty
+
+engagement:
+  name: example-program
+  # Where the permission comes from: program policy URL, signed RoE id, "own infrastructure", "CTF name".
+  authorization: "https://example.com/security/policy"
+  contact: security@example.com
+
+# Work outside this window is refused. ISO 8601, UTC. Remove both lines for no window.
+window:
+  start: 2026-01-01T00:00:00Z
+  end: 2026-12-31T23:59:59Z
+
+in_scope:
+  - app.example.com
+  - "*.api.example.com"
+  - 203.0.113.0/24
+  - "https://www.example.com/shop/*"
+
+# Wins over in_scope, always.
+out_of_scope:
+  - admin.example.com
+  - "*.corp.example.com"
+  - 203.0.113.7
+
+# Targets where exploitation actions may run (yours, covered by a signed RoE, or a CTF box).
+# Anything in in_scope but not listed here is capped at the read-only actions below.
+# Leave empty in bounty mode.
+full_access: []
+
+# Narrow the mode default. Actions above the mode ceiling are ignored.
+#   read-only set: recon_passive recon_active http_read own_account
+#   above it:      http_write exploit post_exploit dos verify_fix
+# Bounty defaults are read-only on purpose: GET/HEAD/OPTIONS, passive recon, your own test accounts.
+allowed_actions:
+  - recon_passive
+  - http_read
+  - own_account
+
+# Programs often cap request rates or ban scanners. Lanes read these as limits.
+limits:
+  max_requests_per_second: 2
+  user_agent_suffix: "nullhawk-research"
+
+# Free text the verifier and report lanes read: program rules that are not machine-checkable.
+notes: "No automated scanners against production. No data access beyond own test accounts."

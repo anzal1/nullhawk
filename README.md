@@ -1,40 +1,145 @@
 # Nullhawk
 
-A model-agnostic, multi-agent security hunting harness. You run it with your own coding agent and your own models. It does three jobs with one method: bug bounty hunting, authorized offensive testing, and defensive verification.
+[![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
+![Status: early](https://img.shields.io/badge/status-early-orange.svg)
+![Agents: any](https://img.shields.io/badge/agents-any-6D28D9.svg)
+![Models: any](https://img.shields.io/badge/models-any-0F766E.svg)
 
-Nullhawk is a portable skill pack plus a small orchestration engine. It hosts nothing and it locks you to no single model. You bring the agent (Claude Code, OpenCode, Codex, or any MCP agent) and the models (hosted or open weight). Nullhawk supplies the method: recon, reproduce, adversarial verify, proof, report, and harden, with every finding validated in an isolated sandbox before it is written up.
+A model-agnostic, multi-agent security hunting harness. You run it with your own coding agent and your own models. One method, three jobs: bug bounty hunting, authorized offensive penetration testing, and defensive verification.
+
+Nullhawk is a portable skill pack plus a small orchestration engine. It hosts nothing, it signs you up for nothing, and it locks you to no single model. You bring the agent and the models. Nullhawk brings the method: recon, reproduce, adversarial verify, proof, report, and harden, with every finding validated in an isolated sandbox before it is ever written up.
+
+![Nullhawk architecture](docs/nullhawk-architecture.svg)
 
 ## Why it exists
 
-Single-tool scanners and single-agent pentest bots already exist. What did not exist is the glue: a model-agnostic orchestrator that drives a swarm of agents across the full lifecycle, keeps memory across runs, enforces a validate-before-report gate, stays inside an authorized scope by default, and improves its own rules on every miss.
+Scanners that fire one tool exist. Single-agent pentest bots exist. A bridge of 150 tools behind an MCP server exists. What did not exist is the glue that ties a swarm of agents into one disciplined operator across the whole lifecycle.
 
-Nullhawk is that glue. It is distilled from a real solo campaign that ran recon to paid across dozens of confirmed disclosures spanning fintech, dating, government, AI, and mobile. The harness is the discipline that made it repeatable.
+Nullhawk owns only that glue, and composes mature open-source tools for the rest:
+
+- A model-agnostic orchestrator that splits work into lanes and dispatches workers across whatever models you plugged in.
+- Memory that survives between runs, so a fresh session resumes with zero context cost.
+- A validate-before-report gate, so nothing reaches a draft report until a second pass has reproduced it in a sandbox.
+- A scope gate that is on by default, so work stays on authorized targets.
+- A rulebook that mutates on every miss, so the harness gets sharper the more you run it.
+
+It is distilled from a real solo campaign that ran recon to paid across dozens of confirmed disclosures spanning fintech, dating, government, AI, and mobile. The harness is the discipline that made that repeatable, not a demo.
+
+## The three modes
+
+One pipeline, three framings. The mode you declare changes what a finding has to prove and what deliverable comes out the end.
+
+| Mode | You are | What a finding must show | What comes out |
+| --- | --- | --- | --- |
+| Bounty | Hunting a program in scope | A real, reproduced impact inside the program rules | A program or vendor report with the reward ask |
+| Offensive | Testing under a signed engagement | Exploitation on authorized targets, end to end | A client engagement deliverable |
+| Defensive | Securing your own systems | The original proof now fails against the patched system | A fix-verification record |
 
 ## How it works
 
-Three planes:
+Three planes, read top to bottom in the diagram above.
 
-- The skill pack is what you drop into your agent. It is the portable method, one procedure per file.
-- The control plane is an orchestrator backbone that plans, routes work across whatever models you plugged in, and verifies. A scope gate keeps work on authorized targets. A model router picks a model per task by skill, cost, and context.
-- The work plane is a swarm of parallel lanes (recon, reproduce, verify, proof, report, harden, doctor) that run tools inside an isolated sandbox VM. Results are validated before anything is reported.
+- The skill pack is what you drop into your agent. It is the portable method, one procedure per file under `skills/`. The core never names a model or a CLI.
+- The control plane is the orchestrator backbone. It plans, routes work across your models, and verifies. A scope gate keeps work on authorized targets. A model router picks a model per task by skill, cost, and context length.
+- The work plane is a swarm of parallel lanes (recon, reproduce, verify, proof, report, harden, plus a doctor health lane). Lanes run their tools inside an isolated sandbox VM, and results are validated before anything is reported.
 
-Memory, a tracker, and an evolve loop sit underneath and feed improvements back into the orchestrator.
+Underneath, memory and a tracker move every finding from lead to paid, and an evolve loop feeds what it learned back into the orchestrator.
 
 ## Quickstart
 
-1. Clone the repo.
-2. Point an adapter at your agent and add your own model keys. One thin adapter per host: Claude Code, Codex, OpenCode, or generic MCP.
-3. Declare your scope: a bounty program's in-scope assets, a signed engagement, your own infrastructure, or a CTF.
-4. Run a lane.
+```bash
+# 1. Clone
+git clone https://github.com/anzal1/nullhawk.git
+cd nullhawk
+
+# 2. Point an adapter at your agent and add your own model keys
+#    One thin adapter per host: claude-code, openai-codex, opencode, mcp-generic
+cp registry/models.example.yml registry/models.yml   # fill in your models and keys
+
+# 3. Declare your scope: a bounty program's assets, an engagement, your own box, or a CTF
+cp templates/scope.example.yml scope.yml             # edit targets, mode, allowed actions
+
+# 4. Check the harness is wired up
+scripts/doctor.sh
+
+# 5. Run a lane
+scripts/dispatch.sh run recon --scope scope.yml
+```
+
+Your agent reads `SKILL.md`, follows the procedures in `skills/`, and the orchestrator fans the work across the models in your registry.
+
+## Bring your own agent
+
+The method lives in `skills/`. Adapters are thin glue that map four abstract operations to a specific host, and hold no method logic.
+
+| Adapter | Host | Workers are |
+| --- | --- | --- |
+| `adapters/claude-code` | Claude Code | skills as plugin files, workers and reviewer as sub-agents |
+| `adapters/openai-codex` | Codex CLI | Codex threads, one per ongoing job |
+| `adapters/opencode` | OpenCode | OpenCode runs against a chosen model |
+| `adapters/mcp-generic` | any agent | the lowest common denominator: run a shell command, read a file |
+
+The four operations an adapter implements: load a skill, spawn a worker, spawn a reviewer, read a slice of a large file. That is the entire contract. See `adapters/README.md`.
+
+## Bring your own models
+
+The router reads a registry of models tagged by tier and calls whatever endpoints you configure, hosted or local. Nothing is hard-coded.
+
+- Orchestrator: a stable, reliable model that runs the loop.
+- Long-horizon: a large-context model for recon and multi-step work.
+- Code: a strong coding model for reproduction and proof.
+- Cheap bulk: a fast model for wide, mechanical fan-out.
+
+You decide which model fills each tier. See `registry/models.example.yml`.
+
+## The lifecycle
+
+Every finding walks the same path, and most of the value is in the gates between the steps.
+
+1. Recon. Map the attack surface and find the right contact or recipient.
+2. Reproduce. Fire the bug end to end, or exploit it on an authorized target. No theoretical reports.
+3. Verify. A second model runs an adversarial pass: deduplicate, check preconditions, and floor the severity. This is the gate that keeps false positives out.
+4. Proof. Produce a self-contained, runnable proof: a baseline that must fail, then the confirmed result.
+5. Report. Draft the deliverable for the mode, from a template, with secrets masked.
+6. Harden. Confirm a fix actually closes the hole, and run blue-team checks.
 
 ## Scope and authorization
 
-Nullhawk runs only against targets you are authorized to test. The scope gate enforces it and defaults to read-only on anything that is not yours. This is operational, not a lecture: staying in scope is how you get paid and stay unbanned. See `SCOPE-AND-AUTHORIZATION.md`.
+Nullhawk runs only against targets you are authorized to test: a bounty program's in-scope assets, a signed engagement, your own infrastructure, or a CTF. The scope gate enforces this and defaults to read-only on anything that is not yours.
 
-## Status
+This is operational, not a lecture. Staying in scope is how you get paid and how you avoid a ban. It reads like firewall rules, not a code of conduct. See `SCOPE-AND-AUTHORIZATION.md`.
 
-Early, and built in the open. Interfaces will move.
+## Sandbox first
+
+Active tools run inside a disposable, network-constrained Linux VM, so your host machine stays clean and every run is reproducible. The sandbox has an egress allow-list for in-scope hosts, your model endpoints, and package sources. See `sandbox/`.
+
+## A harness that evolves
+
+The components under `harness/` are plain text that the evolve loop tunes. After a run, the loop proposes deltas (what to add to the rulebook, which routing to change, which check to add), probes them, and composes the ones that hold. Improvements never auto-apply without a gate. Over time the harness encodes your hard-won lessons so you do not relearn them.
+
+## Repo layout
+
+```
+nullhawk/
+  SKILL.md                     Core entrypoint: modes, lifecycle, receipts, masking.
+  SCOPE-AND-AUTHORIZATION.md    The scope mechanic, written like firewall rules.
+  skills/                      The portable method, one procedure per file.
+  adapters/                    Thin per-agent glue, four ops, no method logic.
+  scripts/                     Portable orchestration: dispatch, runner, scope, mask, doctor, track, evolve.
+  harness/                     The editable components the evolve loop tunes.
+  sandbox/                     The disposable Linux VM where work runs.
+  registry/                    Your model registry.
+  templates/                   Fill-in deliverables and the scope file.
+  trackers/                    On-disk state: findings, progress, payouts, session.
+  lanes/                       Lane scripts: recon, surface audit, patch gap, supply chain, artifact secrets, exploit lab, harden verify.
+  examples/                    End-to-end walkthroughs on CTF, own infrastructure, and open-source libraries.
+  docs/                        Methodology, architecture, modes, and the OSS landscape.
+```
+
+## Contributing
+
+Add a lane, an adapter, or a model by following the receipt and masking contracts in `CONTRIBUTING.md`. The core skills stay host-neutral and model-neutral; anything host-specific lives in an adapter.
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [LICENSE](LICENSE).
