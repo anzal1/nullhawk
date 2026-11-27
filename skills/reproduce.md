@@ -75,3 +75,7 @@ replay that would falsify it.
 - **Presence reported instead of effect.** Trace the extracted artifact to its sink and classify
   impact (transport gate versus request-signing versus client-signed identity assertion versus
   decrypt). Presence without a traced consumer is a zero.
+- **Proof fired against a copy, not the shipped entry point.** A script that imports a pasted
+  copy of the code proves the sink runs, not that an attacker can reach it the way the target
+  actually exposes it. Drive the finding through the real documented interface (the CLI, the
+  route, the public API call) as well, so the proof demonstrates reachability, not just the sink.
