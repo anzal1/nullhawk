@@ -11,7 +11,81 @@ Nullhawk is a portable skill pack plus a small orchestration engine. It hosts no
 
 Short on time? [QUICKSTART.md](QUICKSTART.md) gets you from clone to a first lane in about a minute.
 
-![Nullhawk architecture](docs/nullhawk-architecture.svg)
+![Nullhawk architecture](docs/nullhawk-architecture.png)
+
+<details>
+<summary>Editable diagram source (Mermaid, rendered natively by GitHub)</summary>
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"ui-sans-serif, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","fontSize":"14px","lineColor":"#94A3B8","primaryColor":"#FFFFFF","primaryBorderColor":"#CBD5E1","primaryTextColor":"#0F172A","edgeLabelBackground":"#FFFFFF","clusterBorder":"#CBD5E1","clusterBkg":"#FBFCFE"},"flowchart":{"curve":"basis","nodeSpacing":34,"rankSpacing":40,"htmlLabels":true,"padding":12}}}%%
+flowchart TD
+  subgraph OP["Operator plane&nbsp;·&nbsp;bring your own agent"]
+    direction LR
+    AGENT["<b>You and your coding agent</b><br/><small>Claude Code · Codex · OpenCode · any MCP agent</small>"]
+    ADAPTER["<b>Adapter</b><br/><small>load-skill · spawn-worker · spawn-reviewer · read-slice</small>"]
+    AGENT --> ADAPTER
+  end
+
+  subgraph CTRL["Control plane&nbsp;·&nbsp;orchestrator backbone"]
+    direction LR
+    DISP["<b>Dispatcher</b><br/><small>dispatch.sh</small>"]
+    SCOPE{{"<b>Scope gate</b><br/><small>scope.py reads scope.yml</small>"}}
+    ROUTER["<b>Model router</b><br/><small>reads registry/models.yml, by tier and cost</small>"]
+    GUARD{{"<b>Finder-model guard</b><br/><small>verify model not equal finder model</small>"}}
+    MASK{{"<b>Masker</b><br/><small>mask.py, every boundary write</small>"}}
+    DISP --> SCOPE --> ROUTER --> GUARD --> MASK
+  end
+
+  subgraph FAB["Model fabric&nbsp;·&nbsp;any provider, hosted or local"]
+    direction LR
+    T1["<b>Orchestrator</b><br/><small>plans, reads receipts</small>"]
+    T2["<b>Long-horizon</b><br/><small>recon, multi-step, verify</small>"]
+    T3["<b>Code</b><br/><small>exploit-lab, proof</small>"]
+    T4["<b>Cheap-bulk</b><br/><small>greps, triage, fan-out</small>"]
+    BROWSER["<b>Browser-driven worker · no API key</b><br/><small>provider web UI when the API refuses an authorized scoped task</small>"]
+  end
+
+  subgraph VM["Sandbox&nbsp;·&nbsp;isolated, network-constrained Linux VM"]
+    direction LR
+    RECON["<b>Recon</b>"] --> REPRO["<b>Reproduce</b>"] --> VERIFY["<b>Verify</b><br/><small>adversarial, second model</small>"]
+    VERIFY --> GATE{{"<b>Validate before report</b>"}}
+    GATE --> PROOF["<b>Proof</b><br/><small>baseline fails, then confirmed</small>"]
+    PROOF --> REPORT["<b>Report</b><br/><small>masked, per mode</small>"]
+    REPORT --> HARDEN["<b>Harden</b><br/><small>fix closes the hole</small>"]
+    DOCTOR["<b>Doctor health lane</b><br/><small>proves the pipeline is alive</small>"]
+  end
+
+  subgraph STATE["State and feedback&nbsp;·&nbsp;survives between runs"]
+    direction LR
+    TRACK["<b>Trackers · track.py</b><br/><small>findings, progress, payouts, session</small>"]
+    MEM["<b>Cross-run memory</b><br/><small>resume at zero context cost</small>"]
+    EVOLVE["<b>Evolve loop · evolve.sh</b><br/><small>propose, probe, compose, gated</small>"]
+  end
+
+  ADAPTER -->|dispatch| DISP
+  ROUTER -->|route by tier| FAB
+  GUARD -.->|API refuses| BROWSER
+  GUARD -.->|verify on a different model| VERIFY
+  FAB -->|run tools in the VM| RECON
+  BROWSER -.-> VERIFY
+  REPORT -->|receipts and findings| STATE
+  EVOLVE -.->|learned deltas| DISP
+
+  classDef gate fill:#FFF1EC,stroke:#E06A43,stroke-width:1.5px,color:#9A3412;
+  classDef browser fill:#EEF4FE,stroke:#2563EB,stroke-width:1.5px,color:#1E3A8A;
+  classDef store fill:#F8FAFC,stroke:#94A3B8,color:#334155;
+  class SCOPE,GUARD,MASK,GATE gate;
+  class BROWSER browser;
+  class TRACK,MEM,EVOLVE store;
+
+  style OP fill:#EEF1F6,stroke:#C5CBD6;
+  style CTRL fill:#EDEAFB,stroke:#C4B5FD;
+  style FAB fill:#E8F5F0,stroke:#9FD9C8;
+  style VM fill:#FEF7ED,stroke:#F2C480,stroke-dasharray:6 4;
+  style STATE fill:#E9F1FB,stroke:#AFCDF4;
+```
+
+</details>
 
 ## Why it exists
 
