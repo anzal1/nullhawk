@@ -1,9 +1,16 @@
-# Nullhawk
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/nullhawk-wordmark-dark.png">
+    <img alt="Nullhawk" src="docs/brand/nullhawk-wordmark-light.png" width="440">
+  </picture>
+</p>
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-black.svg)](LICENSE)
-![Status: early](https://img.shields.io/badge/status-early-orange.svg)
-![Agents: any](https://img.shields.io/badge/agents-any-6D28D9.svg)
-![Models: any](https://img.shields.io/badge/models-any-0F766E.svg)
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-black.svg"></a>
+  <img alt="Status: early" src="https://img.shields.io/badge/status-early-orange.svg">
+  <img alt="Agents: any" src="https://img.shields.io/badge/agents-any-6D28D9.svg">
+  <img alt="Models: any" src="https://img.shields.io/badge/models-any-0F766E.svg">
+</p>
 
 A model-agnostic, multi-agent security hunting harness. You run it with your own coding agent and your own models. One method, three jobs: bug bounty hunting, authorized offensive penetration testing, and defensive verification.
 
